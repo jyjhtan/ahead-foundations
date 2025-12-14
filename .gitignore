@@ -1,0 +1,76 @@
+# AHEAD Foundation Research Application - Git Ignore
+
+# ==================== CRITICAL: Secrets & API Keys ====================
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets/
+
+# ==================== Python ====================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.installed.cfg
+*.egg
+venv/
+env/
+ENV/
+.venv
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+
+# ==================== Application Data ====================
+# Output files (generated dossiers and scores)
+output/**/*.md
+output/**/*.csv
+
+# Checkpoint files
+logs/checkpoint.json
+logs/research_checkpoint.json
+logs/scoring_checkpoint.json
+
+# Log files
+logs/*.log
+*.log
+
+# Input CSV (may contain sensitive data)
+input/foundations.csv
+input/*.csv
+
+# Keep directory structure
+!output/.gitkeep
+!logs/.gitkeep
+!input/.gitkeep
+
+# ==================== IDE & Editors ====================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ==================== Claude Code ====================
+.claude/
+
+# ==================== Keep Essential Files ====================
+!.env.example
+!README.md
+!LICENSE
+!prompts/*.txt
