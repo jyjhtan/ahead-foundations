@@ -5,6 +5,8 @@ import logging
 import os
 from typing import Dict, List, Optional
 
+from src.exceptions import FileOperationError, PromptValidationError
+
 
 class PromptManager:
     """Manages prompt template loading and customization"""
@@ -33,21 +35,46 @@ class PromptManager:
             str: Template content
 
         Raises:
-            FileNotFoundError: If template file doesn't exist
+            FileOperationError: If template file doesn't exist or can't be read
+            PromptValidationError: If template is missing required placeholders
         """
         if not os.path.exists(self.template_path):
-            raise FileNotFoundError(f"Template file not found: {self.template_path}")
+            raise FileOperationError(
+                f"Prompt template file not found. "
+                f"Please ensure the template file exists at the specified path. "
+                f"Expected location: {self.template_path}",
+                file_path=self.template_path,
+                operation="read"
+            )
 
-        with open(self.template_path, 'r', encoding='utf-8') as f:
-            self.template = f.read()
+        try:
+            with open(self.template_path, 'r', encoding='utf-8') as f:
+                self.template = f.read()
+        except Exception as e:
+            raise FileOperationError(
+                f"Failed to read prompt template file: {str(e)}. "
+                f"Please check file permissions and encoding.",
+                file_path=self.template_path,
+                operation="read"
+            )
 
         self.logger.debug(f"Loaded template from {self.template_path} ({len(self.template)} chars)")
 
         # Validate template has required placeholders
+        missing_placeholders = []
         for placeholder in self.required_placeholders:
             token = f'{{{{{placeholder}}}}}'
             if token not in self.template:
-                raise ValueError(f"Template missing {token} placeholder")
+                missing_placeholders.append(placeholder)
+
+        if missing_placeholders:
+            raise PromptValidationError(
+                f"Prompt template is missing required placeholders: {', '.join(missing_placeholders)}. "
+                f"Please update the template file to include all required placeholders. "
+                f"Template path: {self.template_path}",
+                missing_placeholders=missing_placeholders,
+                template_path=self.template_path
+            )
 
         return self.template
 

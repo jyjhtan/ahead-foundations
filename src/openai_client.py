@@ -8,6 +8,13 @@ from typing import Any, Dict, Optional
 
 import requests
 
+from src.exceptions import (
+    OpenAIAPIError,
+    AuthenticationError,
+    RateLimitError,
+    APITimeoutError
+)
+
 
 class OpenAIClient:
     """Client for interacting with the OpenAI Responses API"""
@@ -61,15 +68,35 @@ class OpenAIClient:
 
                 if response.status_code == 429:
                     retry_after = int(response.headers.get("Retry-After", 60))
+                    if attempt == self.max_retries - 1:
+                        raise RateLimitError(
+                            f"OpenAI API rate limit exceeded after {self.max_retries} attempts. "
+                            f"Please wait {retry_after} seconds before retrying. "
+                            f"Consider upgrading your API plan or implementing request throttling.",
+                            retry_after=retry_after,
+                            model=self.model
+                        )
                     self.logger.warning(f"OpenAI rate limited. Retrying after {retry_after}s")
                     time.sleep(retry_after)
                     continue
 
                 if response.status_code == 401:
-                    self.logger.error("OpenAI authentication failed. Check API key.")
-                    raise Exception("Invalid OpenAI API key")
+                    raise AuthenticationError(
+                        "OpenAI API authentication failed. "
+                        "Please verify your API key is correct in the .env file. "
+                        "Expected format: OPENAI_API_KEY=sk-xxxxxxxx "
+                        "Get your API key at: https://platform.openai.com/api-keys",
+                        api_name="OpenAI"
+                    )
 
                 if response.status_code >= 500:
+                    if attempt == self.max_retries - 1:
+                        raise OpenAIAPIError(
+                            f"OpenAI API server error ({response.status_code}) after {self.max_retries} attempts. "
+                            f"The OpenAI service may be experiencing issues. "
+                            f"Please check https://status.openai.com/ for service status.",
+                            status_code=response.status_code
+                        )
                     wait_time = 2**attempt
                     self.logger.warning(
                         f"OpenAI server error {response.status_code}. Retrying in {wait_time}s..."
@@ -81,23 +108,40 @@ class OpenAIClient:
                 data = response.json()
                 text = self._extract_text(data)
                 if not text:
-                    raise Exception("OpenAI response missing text output")
+                    raise OpenAIAPIError(
+                        "OpenAI response missing text output. "
+                        "The API returned a successful response but contained no usable text content. "
+                        "This may indicate an issue with the prompt or model configuration.",
+                        status_code=200
+                    )
                 return text
 
             except requests.exceptions.Timeout:
                 self.logger.warning(f"OpenAI request timeout (attempt {attempt + 1}/{self.max_retries})")
                 if attempt == self.max_retries - 1:
-                    raise Exception(f"OpenAI request timed out after {self.max_retries} attempts")
+                    raise APITimeoutError(
+                        f"OpenAI API request timed out after {self.max_retries} attempts. "
+                        f"Timeout limit: {self.timeout} seconds. "
+                        f"Try increasing the timeout value in your configuration or check your network connection.",
+                        timeout=self.timeout,
+                        api_name="OpenAI"
+                    )
 
             except requests.exceptions.RequestException as e:
                 self.logger.error(f"OpenAI request error: {str(e)}")
                 if attempt == self.max_retries - 1:
-                    raise Exception(
-                        f"OpenAI request failed after {self.max_retries} attempts: {str(e)}"
+                    raise OpenAIAPIError(
+                        f"OpenAI request failed after {self.max_retries} attempts: {str(e)}. "
+                        f"This may be due to network issues or API service problems.",
+                        error_code="OPENAI_REQUEST_FAILED"
                     )
                 time.sleep(2**attempt)
 
-        raise Exception(f"Failed to get OpenAI response after {self.max_retries} attempts")
+        raise OpenAIAPIError(
+            f"Failed to get OpenAI response after {self.max_retries} attempts. "
+            f"All retry attempts exhausted.",
+            error_code="OPENAI_MAX_RETRIES_EXCEEDED"
+        )
 
     def _extract_text(self, data: Dict[str, Any]) -> str:
         """
@@ -129,10 +173,25 @@ class OpenAIClient:
 def extract_json_object(text: str) -> Dict[str, Any]:
     """
     Extract and parse the first JSON object found in a string.
+
+    Raises:
+        ValueError: If no valid JSON object is found in the text
+        json.JSONDecodeError: If the extracted text is not valid JSON
     """
     start = text.find("{")
     end = text.rfind("}")
     if start == -1 or end == -1 or end <= start:
-        raise ValueError("No JSON object found in model output")
+        raise ValueError(
+            "No JSON object found in model output. "
+            "The model response should contain a JSON object enclosed in curly braces {}. "
+            "Please check the prompt template and ensure the model is configured to return JSON."
+        )
     candidate = text[start : end + 1]
-    return json.loads(candidate)
+    try:
+        return json.loads(candidate)
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"Invalid JSON in model output: {str(e)}. "
+            f"The extracted text appears to be malformed. "
+            f"First 200 chars: {candidate[:200]}"
+        )

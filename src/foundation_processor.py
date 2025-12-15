@@ -9,6 +9,12 @@ import time
 from typing import Dict, Set
 
 from src.utils import sanitize_filename, format_timestamp, format_iso_timestamp, ensure_directories_exist
+from src.exceptions import (
+    FileOperationError,
+    CSVValidationError,
+    CheckpointError,
+    ProcessingError
+)
 
 
 class FoundationProcessor:
@@ -67,6 +73,13 @@ class FoundationProcessor:
                     )
                     self.save_checkpoint(checkpoint)
                 return checkpoint
+        except json.JSONDecodeError as e:
+            raise CheckpointError(
+                f"Checkpoint file is corrupted or contains invalid JSON: {str(e)}. "
+                f"You can delete the checkpoint file to start fresh: {checkpoint_path}",
+                checkpoint_path=checkpoint_path,
+                operation="load"
+            )
         except Exception as e:
             self.logger.warning(f"Failed to load checkpoint: {e}. Starting fresh.")
             return {
@@ -81,6 +94,9 @@ class FoundationProcessor:
 
         Args:
             checkpoint: Checkpoint data dictionary
+
+        Raises:
+            CheckpointError: If checkpoint cannot be saved
         """
         try:
             checkpoint['last_updated'] = format_iso_timestamp()
@@ -88,7 +104,12 @@ class FoundationProcessor:
                 json.dump(checkpoint, f, indent=2)
             self.logger.debug("Checkpoint saved")
         except Exception as e:
-            self.logger.error(f"Failed to save checkpoint: {e}")
+            raise CheckpointError(
+                f"Failed to save checkpoint: {str(e)}. "
+                f"Progress may not be saved. Check file permissions for: {self.config.RESEARCH_CHECKPOINT_FILE}",
+                checkpoint_path=self.config.RESEARCH_CHECKPOINT_FILE,
+                operation="save"
+            )
 
     def read_input_csv(self, csv_path: str) -> list:
         """
@@ -99,9 +120,19 @@ class FoundationProcessor:
 
         Returns:
             list: List of foundation dictionaries
+
+        Raises:
+            FileOperationError: If CSV file doesn't exist or can't be read
+            CSVValidationError: If CSV is missing required columns or has invalid structure
         """
         if not os.path.exists(csv_path):
-            raise FileNotFoundError(f"Input CSV not found: {csv_path}")
+            raise FileOperationError(
+                f"Input CSV file not found. "
+                f"Please ensure the file exists at the specified path. "
+                f"Expected location: {csv_path}",
+                file_path=csv_path,
+                operation="read"
+            )
 
         def read_with_encoding(encoding: str) -> list:
             foundations_local = []
@@ -110,7 +141,14 @@ class FoundationProcessor:
 
                 # Validate CSV has required column
                 if 'foundation_name' not in reader.fieldnames:
-                    raise ValueError("CSV must have 'foundation_name' column")
+                    raise CSVValidationError(
+                        f"CSV file is missing the required 'foundation_name' column. "
+                        f"Found columns: {', '.join(reader.fieldnames or [])}. "
+                        f"Please add a 'foundation_name' column to your CSV file.",
+                        missing_columns=['foundation_name'],
+                        found_columns=list(reader.fieldnames or []),
+                        csv_path=csv_path
+                    )
 
                 for row_num, row in enumerate(reader, start=2):  # Start at 2 (header is row 1)
                     foundation_name = row.get('foundation_name', '').strip()
@@ -140,9 +178,22 @@ class FoundationProcessor:
             self.logger.info(f"Loaded {len(foundations)} foundations from {csv_path}")
             return foundations
 
-        except Exception as e:
-            self.logger.error(f"Failed to read CSV: {e}")
+        except (FileOperationError, CSVValidationError):
             raise
+        except UnicodeDecodeError as e:
+            raise FileOperationError(
+                f"Failed to read CSV file due to encoding issues: {str(e)}. "
+                f"Please ensure the file is saved with UTF-8 or Windows-1252 encoding.",
+                file_path=csv_path,
+                operation="read"
+            )
+        except Exception as e:
+            raise FileOperationError(
+                f"Failed to read CSV file: {str(e)}. "
+                f"Please check the file format and permissions.",
+                file_path=csv_path,
+                operation="read"
+            )
 
     def save_result(self, foundation_name: str, content: str) -> str:
         """
@@ -169,8 +220,12 @@ class FoundationProcessor:
             return filepath
 
         except Exception as e:
-            self.logger.error(f"Failed to save result for {foundation_name}: {e}")
-            raise
+            raise FileOperationError(
+                f"Failed to save research result for '{foundation_name}': {str(e)}. "
+                f"Check disk space and write permissions for: {self.config.OUTPUT_DIR}",
+                file_path=filepath,
+                operation="write"
+            )
 
     def append_to_master_file(self, foundation_name: str, content: str, filepath: str):
         """

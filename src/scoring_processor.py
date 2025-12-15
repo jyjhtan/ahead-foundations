@@ -11,6 +11,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.openai_client import extract_json_object
 from src.utils import ensure_directories_exist, format_iso_timestamp, format_timestamp, sanitize_filename
+from src.exceptions import (
+    FileOperationError,
+    CheckpointError,
+    DossierNotFoundError,
+    ScoringError
+)
 
 
 TIMESTAMP_RE = re.compile(r"_(\d{8}_\d{6})\.md$", re.IGNORECASE)
@@ -61,18 +67,38 @@ class ScoringProcessor:
                 f"Loaded scoring checkpoint: {checkpoint.get('total_processed', 0)} dossiers already scored"
             )
             return checkpoint
+        except json.JSONDecodeError as e:
+            raise CheckpointError(
+                f"Scoring checkpoint file is corrupted or contains invalid JSON: {str(e)}. "
+                f"You can delete the checkpoint file to start fresh: {path}",
+                checkpoint_path=path,
+                operation="load"
+            )
         except Exception as e:
             self.logger.warning(f"Failed to load scoring checkpoint: {e}. Starting fresh.")
             return {"processed_dossiers": [], "failed": [], "total_processed": 0}
 
     def save_checkpoint(self, checkpoint: Dict):
-        checkpoint["last_updated"] = format_iso_timestamp()
-        with open(self.config.SCORING_CHECKPOINT_FILE, "w", encoding="utf-8") as f:
-            json.dump(checkpoint, f, indent=2)
+        try:
+            checkpoint["last_updated"] = format_iso_timestamp()
+            with open(self.config.SCORING_CHECKPOINT_FILE, "w", encoding="utf-8") as f:
+                json.dump(checkpoint, f, indent=2)
+        except Exception as e:
+            raise CheckpointError(
+                f"Failed to save scoring checkpoint: {str(e)}. "
+                f"Progress may not be saved. Check file permissions for: {self.config.SCORING_CHECKPOINT_FILE}",
+                checkpoint_path=self.config.SCORING_CHECKPOINT_FILE,
+                operation="save"
+            )
 
     def list_latest_dossiers(self, dossier_dir: str) -> List[str]:
         if not os.path.isdir(dossier_dir):
-            raise FileNotFoundError(f"Dossier directory not found: {dossier_dir}")
+            raise DossierNotFoundError(
+                f"Dossier directory not found. "
+                f"Please ensure the directory exists and contains dossier markdown files. "
+                f"Expected location: {dossier_dir}",
+                dossier_dir=dossier_dir
+            )
 
         candidates: List[Tuple[str, str]] = []
         for name in os.listdir(dossier_dir):
