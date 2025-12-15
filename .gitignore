@@ -36,8 +36,9 @@ htmlcov/
 
 # ==================== Application Data ====================
 # Output files (generated dossiers and scores)
-output/**/*.md
-output/**/*.csv
+output/research/**/*.md
+output/prioritization/**/*.md
+output/prioritization/**/*.csv
 
 # Checkpoint files
 logs/checkpoint.json

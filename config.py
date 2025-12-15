@@ -40,10 +40,15 @@ class Config:
     INPUT_CSV_PATH = 'input/foundations.csv'
     OUTPUT_DIR = 'output'
     LOG_FILE = 'logs/processing.log'
+
+    # Research output (Phase 1)
+    RESEARCH_OUTPUT_DIR = os.path.join(OUTPUT_DIR, 'research')
     RESEARCH_CHECKPOINT_FILE = 'logs/research_checkpoint.json'
     LEGACY_RESEARCH_CHECKPOINT_FILE = 'logs/checkpoint.json'
-    SCORING_CHECKPOINT_FILE = 'logs/scoring_checkpoint.json'
+
+    # Scoring output (Phase 2)
     SCORING_OUTPUT_DIR = os.path.join(OUTPUT_DIR, 'prioritization')
+    SCORING_CHECKPOINT_FILE = 'logs/scoring_checkpoint.json'
     SCORING_SCORECARDS_DIR = os.path.join(SCORING_OUTPUT_DIR, 'scorecards')
     SCORING_SCORES_CSV = os.path.join(SCORING_OUTPUT_DIR, 'scores.csv')
     SCORING_SCORES_MD = os.path.join(SCORING_OUTPUT_DIR, 'scores.md')

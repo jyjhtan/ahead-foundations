@@ -267,7 +267,7 @@ def main():
             logger.info(f"Context size: {context_size}")
             if recency:
                 logger.info(f"Recency filter: {recency}")
-            logger.info(f"Output directory: {Config.OUTPUT_DIR}")
+            logger.info(f"Output directory: {Config.RESEARCH_OUTPUT_DIR}")
             logger.info("")
             research_processor.process_all(args.input)
 
@@ -291,8 +291,8 @@ def main():
 
         logger.info("\nOK All processing complete!")
         if args.phase in ("research", "both"):
-            logger.info(f"Research results: {Config.OUTPUT_DIR}")
-            logger.info(f"Master results: {os.path.join(Config.OUTPUT_DIR, 'master_results.md')}")
+            logger.info(f"Research results: {Config.RESEARCH_OUTPUT_DIR}")
+            logger.info(f"Master results: {os.path.join(Config.RESEARCH_OUTPUT_DIR, 'master_results.md')}")
         if args.phase in ("score", "both"):
             logger.info(f"Scoring results: {Config.SCORING_OUTPUT_DIR}")
             logger.info(f"Master scorecards: {os.path.join(Config.SCORING_OUTPUT_DIR, 'master_scorecards.md')}")

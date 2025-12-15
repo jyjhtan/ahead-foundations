@@ -36,7 +36,7 @@ class FoundationProcessor:
 
         # Ensure output directories exist
         ensure_directories_exist([
-            config.OUTPUT_DIR,
+            config.RESEARCH_OUTPUT_DIR,
             os.path.dirname(config.RESEARCH_CHECKPOINT_FILE)
         ])
 
@@ -210,7 +210,7 @@ class FoundationProcessor:
         sanitized_name = sanitize_filename(foundation_name)
         timestamp = format_timestamp()
         filename = f"{sanitized_name}_{timestamp}.md"
-        filepath = os.path.join(self.config.OUTPUT_DIR, filename)
+        filepath = os.path.join(self.config.RESEARCH_OUTPUT_DIR, filename)
 
         try:
             with open(filepath, 'w', encoding='utf-8') as f:
@@ -222,7 +222,7 @@ class FoundationProcessor:
         except Exception as e:
             raise FileOperationError(
                 f"Failed to save research result for '{foundation_name}': {str(e)}. "
-                f"Check disk space and write permissions for: {self.config.OUTPUT_DIR}",
+                f"Check disk space and write permissions for: {self.config.RESEARCH_OUTPUT_DIR}",
                 file_path=filepath,
                 operation="write"
             )
@@ -236,7 +236,7 @@ class FoundationProcessor:
             content: Research content
             filepath: Path to individual result file
         """
-        master_file = os.path.join(self.config.OUTPUT_DIR, 'master_results.md')
+        master_file = os.path.join(self.config.RESEARCH_OUTPUT_DIR, 'master_results.md')
 
         try:
             # Check if master file exists
@@ -436,8 +436,8 @@ class FoundationProcessor:
         self.logger.info(f"  Skipped (already done): {skipped_count}")
         self.logger.info("")
         self.logger.info("Output:")
-        self.logger.info(f"  Individual results: {self.config.OUTPUT_DIR}")
-        master_file = os.path.join(self.config.OUTPUT_DIR, 'master_results.md')
+        self.logger.info(f"  Individual results: {self.config.RESEARCH_OUTPUT_DIR}")
+        master_file = os.path.join(self.config.RESEARCH_OUTPUT_DIR, 'master_results.md')
         if os.path.exists(master_file):
             self.logger.info(f"  Master results file: {master_file}")
         self.logger.info(f"  Checkpoint file: {self.config.RESEARCH_CHECKPOINT_FILE}")
