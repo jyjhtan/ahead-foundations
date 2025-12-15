@@ -399,6 +399,100 @@ class ScoringProcessor:
         with open(out_path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines).strip() + "\n")
 
+    def _append_to_master_scorecards_file(
+        self,
+        foundation_name: str,
+        scorecard_path: str,
+        scores: Dict[str, Optional[int]],
+        total: Optional[int],
+        band: str,
+        criteria: Dict
+    ):
+        """
+        Append scorecard to master cumulative scorecards file
+
+        Args:
+            foundation_name: Name of the foundation
+            scorecard_path: Path to individual scorecard file
+            scores: Dictionary of criterion scores
+            total: Total score
+            band: Priority band
+            criteria: Full criteria dictionary with rationales
+        """
+        master_file = os.path.join(self.config.SCORING_OUTPUT_DIR, 'master_scorecards.md')
+
+        try:
+            # Check if master file exists
+            file_exists = os.path.exists(master_file)
+
+            with open(master_file, 'a', encoding='utf-8') as f:
+                # Add header if this is a new file
+                if not file_exists:
+                    f.write("# AHEAD Foundation Scoring - Master Scorecards\n")
+                    f.write(f"Generated: {format_iso_timestamp()}\n")
+                    f.write("Auto-updated after each foundation is scored\n\n")
+                    f.write("---\n\n")
+                    self.logger.debug(f"Created new master scorecards file: {master_file}")
+
+                # Add separator and foundation header
+                f.write(f"\n{'=' * 80}\n")
+                f.write(f"## {foundation_name}\n")
+                f.write(f"Scored: {format_iso_timestamp()}\n")
+                f.write(f"Individual scorecard: {os.path.basename(scorecard_path)}\n")
+
+                # Add score summary
+                if total is None:
+                    f.write(f"**Total Score:** Unknown (Priority **Unknown**)\n")
+                else:
+                    f.write(f"**Total Score:** {total} / 25 (Priority **{band}**)\n")
+                f.write(f"{'=' * 80}\n\n")
+
+                # Add score table
+                def score_of(key: str) -> str:
+                    value = scores.get(key)
+                    return str(value) if value is not None else "Unknown"
+
+                f.write("### Score Summary\n\n")
+                f.write("| Criterion | Score (1–5) |\n")
+                f.write("|---|---:|\n")
+                f.write(f"| Alignment with AHEAD themes | {score_of('alignment_ahead_themes')} |\n")
+                f.write(f"| Funds knowledge products | {score_of('funds_knowledge_products')} |\n")
+                f.write(f"| Asia relevance | {score_of('asia_relevance')} |\n")
+                f.write(f"| Reachability | {score_of('reachability')} |\n")
+                f.write(f"| Deal practicality | {score_of('deal_practicality')} |\n")
+                f.write("\n")
+
+                # Add detailed rationales
+                for key, title in [
+                    ("alignment_ahead_themes", "1) Alignment With AHEAD Themes"),
+                    ("funds_knowledge_products", "2) Evidence They Fund Knowledge Products"),
+                    ("asia_relevance", "3) Asia Relevance"),
+                    ("reachability", "4) Reachability (Clear Entry Point)"),
+                    ("deal_practicality", "5) Deal Practicality (Fellow Sponsorship Feasibility)"),
+                ]:
+                    section = criteria.get(key, {})
+                    f.write(f"### {title} — Score: {section.get('score', 'Not Found')}\n\n")
+
+                    for bullet in section.get("rationale_bullets", []) or []:
+                        f.write(f"- {bullet}\n")
+                    for bullet in section.get("evidence_bullets", []) or []:
+                        f.write(f"- {bullet}\n")
+
+                    unknowns = section.get("unknowns", []) or []
+                    if unknowns:
+                        f.write("\n**Unknowns / Gaps**\n")
+                        for bullet in unknowns:
+                            f.write(f"- {bullet}\n")
+                    f.write("\n")
+
+                f.write("---\n\n")
+
+            self.logger.debug(f"Appended {foundation_name} to master scorecards file")
+
+        except Exception as e:
+            self.logger.warning(f"Failed to append to master scorecards file: {e}")
+            # Don't raise - this is a non-critical feature
+
     def score_all(self, dossier_dir: str, scoring_mode: str = "dossier_only", website_by_name: Optional[Dict[str, str]] = None):
         checkpoint = self.load_checkpoint()
         processed = set(checkpoint.get("processed_dossiers", []))
@@ -493,6 +587,16 @@ class ScoringProcessor:
                     criteria,
                 )
                 self._write_ranked_markdown()
+
+                # Append to master scorecards file
+                self._append_to_master_scorecards_file(
+                    foundation_name=model_name,
+                    scorecard_path=scorecard_path,
+                    scores=scores,
+                    total=total,
+                    band=band,
+                    criteria=criteria
+                )
 
                 checkpoint["processed_dossiers"].append(dossier_name)
                 checkpoint["total_processed"] = len(checkpoint["processed_dossiers"])

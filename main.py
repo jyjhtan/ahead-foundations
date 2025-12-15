@@ -292,8 +292,10 @@ def main():
         logger.info("\nOK All processing complete!")
         if args.phase in ("research", "both"):
             logger.info(f"Research results: {Config.OUTPUT_DIR}")
+            logger.info(f"Master results: {os.path.join(Config.OUTPUT_DIR, 'master_results.md')}")
         if args.phase in ("score", "both"):
             logger.info(f"Scoring results: {Config.SCORING_OUTPUT_DIR}")
+            logger.info(f"Master scorecards: {os.path.join(Config.SCORING_OUTPUT_DIR, 'master_scorecards.md')}")
             logger.info(f"Scores CSV: {Config.SCORING_SCORES_CSV}")
             logger.info(f"Scores Markdown: {Config.SCORING_SCORES_MD}")
         logger.info(f"Logs: {Config.LOG_FILE}")
