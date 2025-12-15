@@ -76,7 +76,7 @@ def parse_arguments():
     parser.add_argument(
         "--model",
         choices=["sonar", "sonar-pro"],
-        help=f"Perplexity model to use (default: {Config.PERPLEXITY_MODEL})",
+        help=f"Perplexity model to use for research phase (default: {Config.PERPLEXITY_MODEL})",
     )
 
     parser.add_argument(
@@ -101,6 +101,12 @@ def parse_arguments():
         "--images",
         action="store_true",
         help="Include images in results",
+    )
+
+    # Phase 2 scoring options
+    parser.add_argument(
+        "--openai-model",
+        help=f"OpenAI model to use for scoring phase (default: {Config.OPENAI_MODEL})",
     )
 
     return parser.parse_args()
@@ -217,13 +223,15 @@ def main():
             )
             scoring_prompt_manager.load_template()
 
+            openai_model = args.openai_model if args.openai_model else Config.OPENAI_MODEL
             openai_client = OpenAIClient(
                 api_key=Config.OPENAI_API_KEY,
-                model=Config.OPENAI_MODEL,
+                model=openai_model,
                 base_url=Config.OPENAI_BASE_URL,
                 timeout=Config.REQUEST_TIMEOUT,
                 max_retries=Config.MAX_RETRIES,
             )
+            logger.debug(f"OpenAI client initialized (model: {openai_model})")
             scoring_processor = ScoringProcessor(
                 openai_client=openai_client,
                 prompt_manager=scoring_prompt_manager,
@@ -270,7 +278,7 @@ def main():
             logger.info("=" * 60)
             logger.info(f"Dossier directory: {args.dossier_dir}")
             logger.info(f"Scoring mode: {args.score_mode}")
-            logger.info(f"OpenAI model: {Config.OPENAI_MODEL}")
+            logger.info(f"OpenAI model: {openai_model}")
             logger.info(f"Output directory: {Config.SCORING_OUTPUT_DIR}")
             logger.info("")
 
