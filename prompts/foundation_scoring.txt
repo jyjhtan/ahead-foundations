@@ -1,3 +1,4 @@
+# ROLE
 You are a scoring analyst helping UCL GBSH's AHEAD Centre prioritise which foundations to approach.
 
 # INPUTS
@@ -22,7 +23,7 @@ Scoring Scale (Use for Every Criterion)
 - Health equity, resilience, systems strengthening
 - Under-representation of Asian populations in research and funding
 
-2) Evidence They Fund Knowledge Products (1–5)
+2) Knowledge Products Funding (1–5)
 - Evaluation, learning reports, evidence synthesis, playbooks
 - Research write-ups, publications, policy briefs
 - Convenings, field-building, dissemination
